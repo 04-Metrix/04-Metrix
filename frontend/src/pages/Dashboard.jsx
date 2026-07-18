@@ -1,7 +1,9 @@
 import { useState, useRef, useEffect } from "react";
-import axios from "axios";
-
-const API_BASE_URL = "http://127.0.0.1:8000";
+import { sendChatMessage, ingestFile, ingestLink } from "../api/client";
+import Modal from "../components/Modal";
+import Button from "../components/Button";
+import { createActivity } from "../utils/activity";
+import { isYouTubeUrl, getYouTubeEmbedUrl } from "../utils/youtube";
 
 function Card({ title, desc, icon, onClick }) {
   return (
@@ -55,9 +57,7 @@ export default function Dashboard() {
     setIsTyping(true);
 
     try {
-      const response = await axios.post(`${API_BASE_URL}/api/chat`, {
-        message: userMessage,
-      });
+      const response = await sendChatMessage(userMessage);
 
       const botMsg = {
         sender: "bot",
@@ -83,25 +83,17 @@ export default function Dashboard() {
   const handleBackendUpload = async (file) => {
     if (!file) return;
 
-    const formData = new FormData();
-    formData.append("file", file);
-
     try {
       setUploading(true);
 
-      const response = await axios.post(
-        `${API_BASE_URL}/api/ingest`,
-        formData
-      );
+      const response = await ingestFile(file);
 
       setUploadResult(response.data);
 
-      const newActivity = {
-        id: Date.now(),
-        type: "Upload",
-        description: response.data.filename || file.name,
-        date: "Just now",
-      };
+      const newActivity = createActivity(
+        "Upload",
+        response.data.filename || file.name
+      );
 
       setRecentActivity((prev) => [newActivity, ...prev]);
       setShowUploadModal(false);
@@ -119,9 +111,7 @@ export default function Dashboard() {
     console.log("handleLinkSubmit called", linkInput);
     setUploading(true);
     try {
-      const response = await axios.post(`${API_BASE_URL}/api/ingest-link`, {
-        url: linkInput,
-      });
+      const response = await ingestLink(linkInput);
       console.log("ingest-link response", response?.data);
 
       if (response.data.error) {
@@ -129,12 +119,7 @@ export default function Dashboard() {
       } else {
         setUploadResult(response.data);
 
-        const newActivity = {
-          id: Date.now(),
-          type: "Link",
-          description: linkInput,
-          date: "Just now",
-        };
+        const newActivity = createActivity("Link", linkInput);
 
         setRecentActivity((prev) => [newActivity, ...prev]);
       }
@@ -155,12 +140,10 @@ export default function Dashboard() {
     const result = { filename: "Pasted Text", transcript: pasteInput };
     setUploadResult(result);
 
-    const newActivity = {
-      id: Date.now(),
-      type: "Paste",
-      description: pasteInput.slice(0, 60) + (pasteInput.length > 60 ? "..." : ""),
-      date: "Just now",
-    };
+    const newActivity = createActivity(
+      "Paste",
+      pasteInput.slice(0, 60) + (pasteInput.length > 60 ? "..." : "")
+    );
 
     setRecentActivity((prev) => [newActivity, ...prev]);
     setPasteInput("");
@@ -221,7 +204,7 @@ export default function Dashboard() {
 
         {/* Upload modal */}
         {showUploadModal && (
-          <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+          <Modal>
             <div className="bg-white rounded-2xl p-6 w-[90%] max-w-md">
               <h3 className="text-lg font-semibold mb-4">Upload file</h3>
               <input
@@ -232,20 +215,15 @@ export default function Dashboard() {
                 }}
               />
               <div className="mt-4 flex justify-end gap-2">
-                <button
-                  className="px-4 py-2 rounded bg-slate-200"
-                  onClick={closeAllModals}
-                >
-                  Cancel
-                </button>
+                <Button onClick={closeAllModals}>Cancel</Button>
               </div>
             </div>
-          </div>
+          </Modal>
         )}
 
         {/* Link modal */}
         {showLinkModal && (
-          <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+          <Modal>
             <form
               onSubmit={handleLinkSubmit}
               className="bg-white rounded-2xl p-6 w-[90%] max-w-md"
@@ -259,25 +237,18 @@ export default function Dashboard() {
                 className="w-full border rounded px-3 py-2"
               />
               <div className="mt-4 flex justify-end gap-2">
-                <button
-                  type="button"
-                  className="px-4 py-2 rounded bg-slate-200"
-                  onClick={closeAllModals}
-                >
-                  Cancel
-                </button>
-                {/* REMOVED onClick={handleLinkSubmit} below */}
-                <button type="submit" className="px-4 py-2 rounded bg-slate-800 text-white">
+                <Button onClick={closeAllModals}>Cancel</Button>
+                <Button type="submit" variant="primary">
                   Add
-                </button>
+                </Button>
               </div>
             </form>
-          </div>
+          </Modal>
         )}
 
         {/* Paste modal */}
         {showPasteModal && (
-          <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+          <Modal>
             <form
               onSubmit={handlePasteSubmit}
               className="bg-white rounded-2xl p-6 w-[90%] max-w-lg"
@@ -289,37 +260,26 @@ export default function Dashboard() {
                 className="w-full border rounded px-3 py-2 h-40"
               />
               <div className="mt-4 flex justify-end gap-2">
-                <button
-                  type="button"
-                  className="px-4 py-2 rounded bg-slate-200"
-                  onClick={closeAllModals}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="px-4 py-2 rounded bg-slate-800 text-white">
+                <Button onClick={closeAllModals}>Cancel</Button>
+                <Button type="submit" variant="primary">
                   Add
-                </button>
+                </Button>
               </div>
             </form>
-          </div>
+          </Modal>
         )}
 
         {/* Record modal (placeholder) */}
         {showRecordModal && (
-          <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+          <Modal>
             <div className="bg-white rounded-2xl p-6 w-[90%] max-w-md">
               <h3 className="text-lg font-semibold mb-4">Record (not implemented)</h3>
               <p className="text-sm text-slate-500">Live recording is not supported yet.</p>
               <div className="mt-4 flex justify-end">
-                <button
-                  className="px-4 py-2 rounded bg-slate-200"
-                  onClick={closeAllModals}
-                >
-                  Close
-                </button>
+                <Button onClick={closeAllModals}>Close</Button>
               </div>
             </div>
-          </div>
+          </Modal>
         )}
 
         {uploadResult && (
@@ -360,9 +320,7 @@ export default function Dashboard() {
                 </div>
               </div>
 
-              {uploadResult.file_path &&
-                (uploadResult.file_path.includes("youtube.com") ||
-                  uploadResult.file_path.includes("youtu.be")) && (
+              {isYouTubeUrl(uploadResult.file_path) && (
                   <div>
                     <h4 className="text-lg font-bold text-slate-900 mb-4">
                       Video Preview
@@ -371,13 +329,7 @@ export default function Dashboard() {
                     <div className="overflow-hidden rounded-[2rem] border border-slate-200 shadow-sm bg-black">
                       <iframe
                         className="w-full h-[420px]"
-                        src={`https://www.youtube.com/embed/${
-                          uploadResult.file_path.includes("youtu.be/")
-                            ? uploadResult.file_path
-                                .split("youtu.be/")[1]
-                                .split("?")[0]
-                            : new URL(uploadResult.file_path).searchParams.get("v")
-                        }`}
+                        src={getYouTubeEmbedUrl(uploadResult.file_path)}
                         title="YouTube video preview"
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                         allowFullScreen

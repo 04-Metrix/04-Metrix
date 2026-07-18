@@ -1,18 +1,6 @@
+import { scrollToElement } from "../utils/scroll";
+
 export default function Home() {
-  const scrollToFeatures = () => {
-    const element = document.getElementById('features');
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
-
-  const scrollToDashboardPreview = () => {
-    const element = document.getElementById('dashboard-preview');
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
-
   return (
     <div className="min-h-screen w-full bg-white text-slate-900 font-sans selection:bg-indigo-100">
       {/* 1. Navigation Bar */}
@@ -24,7 +12,7 @@ export default function Home() {
           <span className="font-bold text-xl tracking-tight">04-Metrix</span>
         </div>
         <div className="hidden md:flex gap-8 text-sm font-medium text-slate-600">
-          <button onClick={scrollToFeatures} className="hover:text-black transition">Features</button>
+          <button onClick={() => scrollToElement('features')} className="hover:text-black transition">Features</button>
         </div>
         <button onClick={() => window.location.href = '/dashboard'} className="bg-black text-white px-5 py-2 rounded-full text-sm font-semibold hover:bg-slate-800 transition">
           Get Started
@@ -45,7 +33,7 @@ export default function Home() {
 
         {/* Buttons */}
         <div className="flex flex-col sm:flex-row gap-4 mb-12">
-          <button onClick={scrollToDashboardPreview} className="px-8 py-3 rounded-full border border-slate-200 font-semibold hover:bg-slate-50 transition">
+          <button onClick={() => scrollToElement('dashboard-preview')} className="px-8 py-3 rounded-full border border-slate-200 font-semibold hover:bg-slate-50 transition">
             See features
           </button>
           <button onClick={() => window.location.href = '/dashboard'} className="px-8 py-3 rounded-full bg-black text-white font-semibold hover:bg-slate-800 transition shadow-lg shadow-slate-200">
