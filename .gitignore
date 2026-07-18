@@ -1,0 +1,21 @@
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+env/
+
+# Vector DB / uploads / local data
+chroma_db/
+uploads/
+*.log
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

@@ -1,3 +1,5 @@
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -14,9 +16,20 @@ app = FastAPI(
     version="1.0.0"
 )
 
+# Restrict CORS to an explicit allow-list of trusted origins. A wildcard
+# ("*") combined with allow_credentials=True is invalid and, more generally,
+# exposing the API to every origin lets any website call it on a user's behalf.
+# Override in production via the CORS_ALLOW_ORIGINS env var (comma-separated).
+DEFAULT_ALLOWED_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
+allowed_origins = [
+    origin.strip()
+    for origin in os.getenv("CORS_ALLOW_ORIGINS", DEFAULT_ALLOWED_ORIGINS).split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
