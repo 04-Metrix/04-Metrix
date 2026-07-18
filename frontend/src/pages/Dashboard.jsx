@@ -3,6 +3,29 @@ import axios from "axios";
 
 const API_BASE_URL = "http://127.0.0.1:8000";
 
+function extractErrorMessage(error, fallback) {
+  return (
+    error?.response?.data?.detail ||
+    error?.response?.data?.error ||
+    error?.response?.data?.message ||
+    error?.message ||
+    fallback
+  );
+}
+
+function getYouTubeEmbedId(rawUrl) {
+  if (!rawUrl) return null;
+  try {
+    if (rawUrl.includes("youtu.be/")) {
+      return rawUrl.split("youtu.be/")[1].split("?")[0] || null;
+    }
+    return new URL(rawUrl).searchParams.get("v");
+  } catch (error) {
+    console.error("Failed to parse YouTube URL:", rawUrl, error);
+    return null;
+  }
+}
+
 function Card({ title, desc, icon, onClick }) {
   return (
     <button
@@ -69,9 +92,16 @@ export default function Dashboard() {
 
       setMessages((prev) => [...prev, botMsg]);
     } catch (error) {
+      console.error("Chat request failed:", error);
+
       const botMsg = {
         sender: "bot",
-        text: "Backend chat route is not connected yet.",
+        text: error.response
+          ? extractErrorMessage(
+              error,
+              `Chat request failed (status ${error.response.status}).`
+            )
+          : "Unable to reach the backend chat service. Please try again.",
       };
 
       setMessages((prev) => [...prev, botMsg]);
@@ -107,7 +137,8 @@ export default function Dashboard() {
       setShowUploadModal(false);
     } catch (error) {
       console.error("Upload failed:", error);
-      alert("Upload failed. Check console for details.");
+      setUploadResult(null);
+      alert(`Upload failed: ${extractErrorMessage(error, "Check console for details.")}`);
     } finally {
       setUploading(false);
     }
@@ -140,7 +171,7 @@ export default function Dashboard() {
       }
     } catch (err) {
       console.error("Link ingest failed:", err);
-      alert("Failed to process link. Check console for details.");
+      alert(`Failed to process link: ${extractErrorMessage(err, "Check console for details.")}`);
     } finally {
       setLinkInput("");
       setShowLinkModal(false);
@@ -173,6 +204,8 @@ export default function Dashboard() {
     setShowPasteModal(false);
     setShowRecordModal(false);
   };
+
+  const youtubeEmbedId = getYouTubeEmbedId(uploadResult?.file_path);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 pb-20">
@@ -360,31 +393,23 @@ export default function Dashboard() {
                 </div>
               </div>
 
-              {uploadResult.file_path &&
-                (uploadResult.file_path.includes("youtube.com") ||
-                  uploadResult.file_path.includes("youtu.be")) && (
-                  <div>
-                    <h4 className="text-lg font-bold text-slate-900 mb-4">
-                      Video Preview
-                    </h4>
+              {youtubeEmbedId && (
+                <div>
+                  <h4 className="text-lg font-bold text-slate-900 mb-4">
+                    Video Preview
+                  </h4>
 
-                    <div className="overflow-hidden rounded-[2rem] border border-slate-200 shadow-sm bg-black">
-                      <iframe
-                        className="w-full h-[420px]"
-                        src={`https://www.youtube.com/embed/${
-                          uploadResult.file_path.includes("youtu.be/")
-                            ? uploadResult.file_path
-                                .split("youtu.be/")[1]
-                                .split("?")[0]
-                            : new URL(uploadResult.file_path).searchParams.get("v")
-                        }`}
-                        title="YouTube video preview"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                      />
-                    </div>
+                  <div className="overflow-hidden rounded-[2rem] border border-slate-200 shadow-sm bg-black">
+                    <iframe
+                      className="w-full h-[420px]"
+                      src={`https://www.youtube.com/embed/${youtubeEmbedId}`}
+                      title="YouTube video preview"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
                   </div>
-                )}
+                </div>
+              )}
 
               <div>
                 <h4 className="text-lg font-bold text-slate-900 mb-4">
